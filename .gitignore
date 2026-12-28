@@ -1,0 +1,11 @@
+# Dependencias
+node_modules/
+
+# Datos privados que genera el programa: sesion.json da acceso a la cuenta de Steam.
+# Se ignora todo JSON salvo los del proyecto.
+*.json
+!package.json
+!package-lock.json
+*.json.*
+.env
+*.log
