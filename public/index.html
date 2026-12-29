@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a1814">
+<title>Contratos CS2</title>
+<link rel="icon" href="icono.svg" type="image/svg+xml">
+<link rel="preload" href="fuentes/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="estilo.css">
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<header class="cabecera">
+  <p class="marca">Contratos CS2 <span id="demo" hidden>demo</span></p>
+  <div class="pestanas" role="tablist" aria-label="Secciones">
+    <button role="tab" data-pestana="contratos" aria-controls="contratos">Contratos</button>
+    <button role="tab" data-pestana="estadisticas" aria-controls="estadisticas">Estadísticas</button>
+    <button role="tab" data-pestana="inventario" aria-controls="inventario">Inventario</button>
+  </div>
+  <p id="msg" role="status"></p>
+  <button class="boton" popovertarget="ajustes">Ajustes</button>
+</header>
+
+<div id="ajustes" class="hoja" popover>
+  <label class="campo"><span>Tema</span><select id="tema"><option value="oscuro">Oscuro</option><option value="claro">Papel claro</option></select></label>
+  <label class="campo"><span>Costo de cada skin</span><select id="base"><option value="pagado">Lo que pagué</option><option value="hoy">Lo que vale hoy</option></select></label>
+  <label class="campo"><span>Comisión al vender</span><select id="tipo"><option value="steam">Steam, 15%</option><option value="custom">Otra</option></select></label>
+  <label class="campo" id="campoCom" hidden><span>Porcentaje</span><input id="com" type="number" min="0" max="100" step="0.5" value="0"></label>
+  <div class="campo"><span id="estadoPrecios"></span><button id="actPrecios" class="boton">Actualizar precios</button></div>
+</div>
+
+<p id="alerta" class="nota" role="alert"></p>
+<section id="entrada" class="hoja" hidden>
+  <img id="qr" alt="Código QR para entrar con la app de Steam">
+  <div><h2>Entrá con Steam</h2><ol><li>Abrí la app de Steam en el celular.</li><li>Tocá Steam Guard y elegí escanear un código QR.</li><li>Apuntá a este código y aprobá el ingreso.</li></ol></div>
+</section>
+
+<main id="contratos" class="pestana" role="tabpanel">
+  <div class="mesa">
+    <div id="grupos" role="group" aria-label="Rareza"></div>
+    <div id="regla" role="group" aria-label="Filtrar por desgaste"></div>
+    <div class="herramientas">
+      <button id="mejor" class="boton principal">Buscar el mejor</button>
+      <div class="opciones" id="objetivo" role="group" aria-label="Qué buscar">
+        <label title="La mayor ganancia promedio en dólares"><input type="radio" name="objetivo" value="ganancia" checked>por ganancia</label>
+        <label title="La mayor ganancia por dólar gastado"><input type="radio" name="objetivo" value="roi">por rendimiento</label>
+        <label title="La mayor probabilidad de salir ganando"><input type="radio" name="objetivo" value="seguro">por seguridad</label></div>
+      <button id="planificar" class="boton" title="Reparte todo tu inventario en contratos rentables">Planificar todo</button>
+      <div class="recetas"><button id="todasft" class="boton">Todas FT</button><button id="ftww" class="boton">FT + WW</button><button id="mwft" class="boton">MW + FT</button></div>
+    </div>
+    <div id="cols" role="group" aria-label="Colecciones"></div>
+    <p id="aviso" class="nota" role="status"></p>
+    <section id="plan" hidden></section>
+    <div id="grilla"></div>
+  </div>
+  <button id="irContrato" class="boton principal" hidden></button>
+  <aside class="hoja contrato" aria-label="Contrato">
+    <div class="titulo"><h2 id="numero"></h2><button id="limpiar" class="enlace">Vaciar</button></div>
+    <p id="cuenta"></p>
+    <div id="lista"></div>
+    <div id="prev"></div>
+    <div class="firma"><button id="hacer" disabled></button></div>
+  </aside>
+</main>
+
+<main id="estadisticas" class="pestana" role="tabpanel" hidden>
+  <div class="mesa">
+    <section class="balance">
+      <div class="titular"><div><h2>Balance</h2><p id="balPer"></p></div>
+        <div class="opciones" id="periodo" role="group" aria-label="Período"><label><input type="radio" name="periodo" value="7">Semana</label><label><input type="radio" name="periodo" value="30" checked>Mes</label><label><input type="radio" name="periodo" value="365">Año</label></div></div>
+      <div id="grafico"></div>
+      <div class="pieGrafico"><div id="leyenda"></div><label class="tilde"><input type="checkbox" id="verArmas"> Mostrar las armas</label></div>
+    </section>
+    <div id="stats"></div>
+    <section id="suerte" hidden></section>
+  </div>
+  <aside class="hoja" aria-label="Órdenes de compra"><div class="titulo"><h2>Órdenes de compra</h2><button id="recargar" class="enlace">Actualizar</button></div><div id="ordenes"></div></aside>
+  <section class="hoja libro">
+    <div class="titulo"><h2>Libro de contratos</h2>
+      <div class="opciones" id="verHist" role="group" aria-label="Agrupar"><label><input type="radio" name="verHist" value="contrato" checked>Uno por uno</label><label><input type="radio" name="verHist" value="coleccion">Por colección</label></div>
+      <a class="enlace" href="/historial.csv" download>Exportar CSV</a></div>
+    <div class="desborda"><table id="hist"></table></div>
+  </section>
+</main>
+
+<main id="inventario" class="pestana" role="tabpanel" hidden>
+  <div class="mesa"><h2>Tu inventario vale</h2><p id="valorInv" class="cifra"></p><div id="statsInv"></div></div>
+  <section class="hoja libro">
+    <div class="titulo"><input id="buscaInv" type="search" placeholder="Buscar un item" aria-label="Buscar un item">
+      <select id="ordenInv" aria-label="Orden"><option value="valor">Mayor valor</option><option value="compra">Mayor compra</option><option value="gana">Más ganancia</option><option value="pierde">Más pérdida</option><option value="nombre">Nombre</option></select>
+      <label id="etOcultas" class="tilde"><input type="checkbox" id="verOcultas"> <span id="cuantasOcultas"></span></label>
+      <button id="recargarInv" class="enlace">Actualizar precios</button></div>
+    <p id="estadoInv" role="status"></p>
+    <div class="desborda"><table id="tablaInv"></table></div>
+  </section>
+</main>
+<div id="resultado" role="dialog" aria-label="Resultado del contrato"></div>
+</body>
+</html>
