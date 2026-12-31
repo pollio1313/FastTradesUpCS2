@@ -113,3 +113,10 @@ test('precios a mano y CSV', async (t) => {
   const csv = (await (await fetch(`${a.base}/historial.csv`)).text()).split('\r\n');
   assert.equal(csv.length, 2); assert.match(csv[1], /;4,50;3,92;/);
 });
+
+test('calculadora: consulta un precio cualquiera y rechaza nombres que no existen', async (t) => {
+  const a = await levantar(t), nombre = 'Arma Alfa | Diseño 00 (Field-Tested)', r = await a.enviar('/api/consultar', { nombre });
+  assert.equal(r.codigo, 200); assert.ok(r.json.v > 0);
+  assert.equal(a.guardado().mercado[nombre].v, r.json.v);
+  for (const malo of ['Nada | Nada (Field-Tested)', 'Arma Alfa | Diseño 00', '__proto__', null]) assert.equal((await a.enviar('/api/consultar', { nombre: malo })).codigo, 400);
+});

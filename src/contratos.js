@@ -167,7 +167,7 @@ export class Contratos {
 
   /** Para abrir en Excel en español: separado por punto y coma, con coma decimal */
   csv() {
-    const n = (v) => (v == null ? '' : v.toFixed(2).replace('.', ',')), t = (s) => `"${String(s).replaceAll('"', '""')}"`;
+    const n = (v) => (v == null ? '' : v.toFixed(2).replace('.', ',')), t = (s) => `"${String(s).replace(/^[=+\-@\t\r]/, "'$&").replaceAll('"', '""')}"`; // Excel ejecuta como fórmula lo que empieza con esos signos
     const filas = this.db.datos.historial.map((h) => {
       const { nombre, st, w } = leerClave(h.salio.k), costo = h.usados.some((u) => u.precio === null) ? null : h.usados.reduce((s, u) => s + u.precio, 0);
       const recibido = h.salio.vendido?.neto ?? (h.salio.precio === null ? null : netoSteam(h.salio.precio));

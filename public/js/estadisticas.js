@@ -4,6 +4,7 @@ import { medirSuerte } from '../nucleo/suerte.js';
 import { $, avisar, color, conSigno, dialogo, el, elegido, enviar, fichas, foto, leer, pct, pctSigno, plural, svg, usd } from './dom.js';
 import { estado, neto } from './estado.js';
 import { dibujar, graficar } from './grafico.js';
+import { pintarAnalisis } from './tableros.js';
 
 let recargar = async () => {};
 const abiertas = new Set(), detalles = new Set(); // colecciones y contratos desplegados
@@ -47,7 +48,9 @@ function filaContrato({ h, costo, recibido: r, resultado }) {
   const fila = el('tr', { className: abierto ? 'abierta' : '' }, el('td', {}, new Date(h.fecha).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })),
     el('td', {}, el('div', { className: 'item', '--r': salio.color || null }, foto(salio.img), el('div', {}, el('b', {}, salio.k.replace(/\|(\w\w)$/, ' $1')), espera(salio)))),
     el('td', { className: 'num' }, costo === null ? 'faltan precios' : usd(costo)), el('td', { className: 'num' }, v ? usd(salio.precio) : precio),
-    el('td', { className: 'num' }, r === null ? '' : usd(r)), el('td', { className: `num fuerte ${resultado === null ? '' : color(resultado)}` }, resultado === null ? '' : conSigno(resultado)),
+    el('td', { className: 'num' }, r === null ? '' : usd(r)), el('td', { className: `num fuerte ${resultado === null ? '' : color(resultado)}` }, resultado === null ? '' : conSigno(resultado),
+      // Solo en lo vendido: es lo que rindió de verdad, no una estimación
+      v && costo > 0 && resultado !== null && el('small', { className: 'retorno', title: 'Lo que ganaste con esta venta sobre lo que costó el contrato, ya descontada la comisión' }, pctSigno(resultado / costo))),
     el('td', {}, h.posibles && el('button', { className: 'enlace', 'aria-expanded': String(abierto), onclick: () => { if (abierto) detalles.delete(h.fecha); else detalles.add(h.fecha); pintarEstadisticas(); } }, abierto ? 'Cerrar' : 'Qué podía salir'),
       faltan && el('button', { className: 'enlace', onclick: () => completar(faltan.k) }, 'Completar')));
   if (!abierto || !h.posibles) return [fila];
@@ -96,7 +99,7 @@ export function pintarEstadisticas() {
     ...(porCol ? porColeccion(lista) : lista.toReversed().flatMap(filaContrato)));
   $('stats').replaceChildren(fichas([['Balance total', conSigno(r - g), color(r - g)], ['Gastado', usd(g)], ['Recibido', usd(r), '', 'Lo vendido más lo que recibirías por lo que falta vender'], ['Rendimiento', pctSigno(g ? (r - g) / g : null), color(r - g)],
     ['Con ganancia', `${con.filter((a) => a.resultado > 0).length} de ${con.length}`], ['Vendidas', `${vendidos.length} de ${lista.length}`], ['Cobrado en ventas', usd(vendidos.reduce((t, a) => t + a.recibido, 0))]]));
-  pintarSuerte(lista); graficar(con);
+  pintarSuerte(lista); graficar(con); pintarAnalisis(con);
 }
 
 async function guardar(ruta, datos) { try { await enviar(ruta, datos); } catch (e) { avisar(e.message); } recargar(); }

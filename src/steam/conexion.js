@@ -6,6 +6,7 @@ import { LoginSession, EAuthTokenPlatformType } from 'steam-session';
 import QRCode from 'qrcode';
 import protobuf from 'protobufjs';
 import fs from 'node:fs';
+import { guardarSesion, leerSesion } from './sesion.js';
 import { SteamWeb } from './web.js';
 
 const CS2 = 730, MENSAJE_CONTRATO = 1002;
@@ -41,8 +42,7 @@ export class ConexionSteam extends EventEmitter {
   get inventario() { return this.#juego.inventory || []; }
 
   async iniciar() {
-    let token;
-    try { token = JSON.parse(fs.readFileSync(this.#rutaSesion, 'utf8')).token; } catch { /* no hay sesión guardada */ }
+    const token = leerSesion(this.#rutaSesion);
     if (!token) return this.#entrarConQR();
     this.mensaje = 'Entrando con la sesión guardada...';
     this.#cliente.logOn({ refreshToken: token });
@@ -55,7 +55,7 @@ export class ConexionSteam extends EventEmitter {
     sesion.loginTimeout = 180000;
     sesion.on('authenticated', () => {
       this.qr = null; this.mensaje = 'Conectando...';
-      fs.writeFileSync(this.#rutaSesion, JSON.stringify({ token: sesion.refreshToken }), { mode: 0o600 });
+      guardarSesion(this.#rutaSesion, sesion.refreshToken);
       this.#cliente.logOn({ refreshToken: sesion.refreshToken });
     });
     sesion.on('timeout', () => { this.qr = null; this.mensaje = 'El QR venció, genero otro...'; this.#reintentar(() => this.#entrarConQR(), 1000); });

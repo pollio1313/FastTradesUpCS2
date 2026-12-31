@@ -98,6 +98,16 @@ export class ConexionDemo extends EventEmitter {
   usada(skin, float, t) { return { ...this.catalogo.describir(this.#crear(skin, float, t)) }; }
 }
 
+/** Los precios inventados de todo el catálogo, con la forma de PreciosGenerales */
+export class PreciosDemo {
+  constructor(steam) { this.steam = steam; }
+  async ver() {
+    const precios = {};
+    for (const s of this.steam.catalogo.deColecciones()) for (const w of DESGASTES) { const n = nombreMercado(s.nombre, false, w), { v } = this.steam.precio(n); precios[n] = [v, v]; }
+    return { fecha: Date.now(), precios, aviso: '' };
+  }
+}
+
 /** 38 contratos ya hechos, algunos vendidos, para que Estadísticas tenga qué mostrar */
 export function sembrarHistorial(app, steam, catalogo) {
   const r = azar(7), db = app.db.datos, porGrupo = Object.values(Object.groupBy(steam.utiles, (s) => `${s.col}|${s.rareza}`)), v = (n) => { const p = steam.precio(n); db.mercado[n] = { ...p, fecha: Date.now() - HORA }; return p.v; };

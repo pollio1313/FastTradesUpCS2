@@ -11,7 +11,7 @@ export function el(etiqueta, props = {}, ...hijos) {
     else if (k === 'data') Object.assign(n.dataset, v);
     else n[k] = v;
   }
-  n.append(...hijos.flat().filter((h) => h !== null && h !== undefined && h !== false));
+  n.append(...hijos.flat(3).filter((h) => h !== null && h !== undefined && h !== false));
   return n;
 }
 export function svg(etiqueta, atributos = {}, ...hijos) {

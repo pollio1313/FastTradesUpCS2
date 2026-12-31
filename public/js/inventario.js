@@ -1,6 +1,7 @@
 // Pestaña Inventario: cuánto se pagó cada item y cuánto vale hoy
 import { $, avisar, color, conSigno, el, enviar, fichas, foto, leer, usd } from './dom.js';
 import { neto } from './estado.js';
+import { pintarValor } from './tableros.js';
 
 let items = [], firma = '';
 
@@ -46,6 +47,7 @@ export function pintarInventario() {
   $('valorInv').textContent = usd(suma(conValor, (i) => i.valor));
   $('statsInv').replaceChildren(fichas([['Items', String(lista.length)], ['Recibirías si vendés todo', usd(suma(conValor, (i) => i.neto))],
     [`Pagaste (${comp.length} con ambos precios)`, usd(suma(comp, (i) => i.compra.precio))], [`Resultado de esos ${comp.length}`, comp.length ? conSigno(res) : '-', comp.length ? color(res) : '']]));
+  pintarValor(lista);
   const busca = $('buscaInv').value.toLowerCase(), orden = $('ordenInv').value, dato = ORDEN[orden];
   const filas = lista.filter((i) => i.nombre.toLowerCase().includes(busca)).sort((a, b) => {
     if (!dato) return a.nombre.localeCompare(b.nombre);

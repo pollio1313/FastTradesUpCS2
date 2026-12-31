@@ -15,6 +15,7 @@
   <p class="marca">Contratos CS2 <span id="demo" hidden>demo</span></p>
   <div class="pestanas" role="tablist" aria-label="Secciones">
     <button role="tab" data-pestana="contratos" aria-controls="contratos">Contratos</button>
+    <button role="tab" data-pestana="calculadora" aria-controls="calculadora">Calculadora</button>
     <button role="tab" data-pestana="estadisticas" aria-controls="estadisticas">Estadísticas</button>
     <button role="tab" data-pestana="inventario" aria-controls="inventario">Inventario</button>
   </div>
@@ -33,7 +34,8 @@
 <p id="alerta" class="nota" role="alert"></p>
 <section id="entrada" class="hoja" hidden>
   <img id="qr" alt="Código QR para entrar con la app de Steam">
-  <div><h2>Entrá con Steam</h2><ol><li>Abrí la app de Steam en el celular.</li><li>Tocá Steam Guard y elegí escanear un código QR.</li><li>Apuntá a este código y aprobá el ingreso.</li></ol></div>
+  <div><h2>Entrá con Steam</h2><ol><li>Abrí la app de Steam en el celular.</li><li>Tocá Steam Guard y elegí escanear un código QR.</li><li>Apuntá a este código y aprobá el ingreso.</li></ol>
+    <p class="riesgo"><b>Antes de entrar:</b> este programa no es oficial. Hacer contratos desde afuera del juego puede no estar permitido por las <a href="https://store.steampowered.com/subscriber_agreement/" target="_blank" rel="noreferrer">reglas de Steam</a>, que puede limitar o cerrar tu cuenta. Los contratos no se pueden deshacer. Tu sesión queda guardada solo en esta computadora.</p></div>
 </section>
 
 <main id="contratos" class="pestana" role="tabpanel">
@@ -50,6 +52,7 @@
       <div class="recetas"><button id="todasft" class="boton">Todas FT</button><button id="ftww" class="boton">FT + WW</button><button id="mwft" class="boton">MW + FT</button></div>
     </div>
     <div id="cols" role="group" aria-label="Colecciones"></div>
+    <div class="origenes"><label class="tilde"><input id="sinContrato" type="checkbox"> No usar las que salieron de un contrato</label><div id="origenes"></div></div>
     <p id="aviso" class="nota" role="status"></p>
     <section id="plan" hidden></section>
     <div id="grilla"></div>
@@ -58,9 +61,45 @@
   <aside class="hoja contrato" aria-label="Contrato">
     <div class="titulo"><h2 id="numero"></h2><button id="limpiar" class="enlace">Vaciar</button></div>
     <p id="cuenta"></p>
+    <div id="mezcla" aria-label="Desgastes elegidos"></div>
     <div id="lista"></div>
     <div id="prev"></div>
     <div class="firma"><button id="hacer" disabled></button></div>
+  </aside>
+</main>
+
+<main id="calculadora" class="pestana" role="tabpanel" hidden>
+  <div class="mesa">
+    <h2 class="oculto">Buscar contratos</h2>
+    <div class="modos" role="group" aria-label="Con qué armas">
+      <label><input type="radio" name="calcModo" value="mercado" checked>Todo el mercado</label>
+      <label><input type="radio" name="calcModo" value="drop">Drop activo</label>
+      <label><input type="radio" name="calcModo" value="mias">Con mis armas</label></div>
+    <p id="bajadaCalc" class="bajada"></p>
+    <div id="dropCalc" hidden></div>
+    <div class="filtros">
+      <label id="campoUsar" hidden><span>Arma que querés usar</span><select id="calcUsar"><option value="">Cualquiera</option></select></label>
+      <label><span>Rareza</span><select id="calcRareza"><option value="0">Todas</option><option value="1">Consumer Grade</option><option value="2">Industrial Grade</option><option value="3">Mil-Spec</option><option value="4">Restricted</option><option value="5">Classified</option></select></label>
+      <label><span>Tipo</span><select id="calcTipo"><option value="">Normal</option><option value="st">StatTrak</option></select></label>
+      <label><span id="etMaximo">Gastar hasta, en $</span><input id="calcMaximo" type="number" min="0" step="1" value="20" placeholder="Sin límite"></label>
+      <label><span>Probabilidad de ganar</span><select id="calcProb"><option value="0">Cualquiera</option><option value="0.3" selected>30% o más</option><option value="0.5">50% o más</option><option value="0.7">70% o más</option><option value="0.9">90% o más</option></select></label>
+      <label title="Con qué float suponés que vas a comprar, dentro de cada desgaste"><span>Float que conseguís</span><select id="calcFloat"><option value="0.6">Común</option><option value="0.35">Bajo, eligiendo</option><option value="0.12">Muy bajo</option></select></label>
+    </div>
+    <label id="campoSolo" class="tilde" hidden><input id="calcSolo" type="checkbox"> Sin comprar nada, solo con lo que tengo</label>
+    <div class="opciones" role="group" aria-label="Ordenar">
+      <label title="La mayor ganancia por dólar gastado"><input type="radio" name="calcObjetivo" value="roi" checked>por rendimiento</label>
+      <label title="La mayor ganancia promedio en dólares"><input type="radio" name="calcObjetivo" value="ganancia">por ganancia</label>
+      <label title="La mayor probabilidad de salir ganando"><input type="radio" name="calcObjetivo" value="seguro">por seguridad</label></div>
+    <p id="estadoCalc" role="status"></p>
+    <div id="hallados"></div>
+    <p id="fechaCalc"></p>
+  </div>
+  <aside id="hojaCalc" class="hoja contrato" aria-label="Contrato a probar">
+    <div class="titulo"><h2>Contrato a probar</h2><button id="vaciarCalc" class="enlace" hidden>Vaciar</button></div>
+    <p id="cuentaCalc"></p>
+    <input id="sumar" type="search" aria-label="Buscar una skin para agregar" autocomplete="off">
+    <div class="prev"><div id="sugeridas"></div><div id="lineas"></div><div id="prevCalc"></div></div>
+    <div class="firma"><p id="estadoRevision" role="status"></p><button id="llevar" class="boton" hidden>Abrir en Contratos para firmarlo</button><button id="revisar" class="accion" disabled>Elegí 10 skins</button></div>
   </aside>
 </main>
 
@@ -73,19 +112,21 @@
       <div class="pieGrafico"><div id="leyenda"></div><label class="tilde"><input type="checkbox" id="verArmas"> Mostrar las armas</label></div>
     </section>
     <div id="stats"></div>
+    <section id="analisis" class="tablero"></section>
     <section id="suerte" hidden></section>
+    <details id="verMapa" hidden><summary>Ver el mapa de armas: lo que pusiste y lo que volvió</summary><div id="mapa"></div></details>
   </div>
-  <aside class="hoja" aria-label="Órdenes de compra"><div class="titulo"><h2>Órdenes de compra</h2><button id="recargar" class="enlace">Actualizar</button></div><div id="ordenes"></div></aside>
   <section class="hoja libro">
     <div class="titulo"><h2>Libro de contratos</h2>
       <div class="opciones" id="verHist" role="group" aria-label="Agrupar"><label><input type="radio" name="verHist" value="contrato" checked>Uno por uno</label><label><input type="radio" name="verHist" value="coleccion">Por colección</label></div>
       <a class="enlace" href="/historial.csv" download>Exportar CSV</a></div>
     <div class="desborda"><table id="hist"></table></div>
   </section>
+  <aside class="hoja" aria-label="Órdenes de compra"><div class="titulo"><h2>Órdenes de compra</h2><button id="recargar" class="enlace">Actualizar</button></div><div id="ordenes"></div></aside>
 </main>
 
 <main id="inventario" class="pestana" role="tabpanel" hidden>
-  <div class="mesa"><h2>Tu inventario vale</h2><p id="valorInv" class="cifra"></p><div id="statsInv"></div></div>
+  <div class="mesa"><h2>Tu inventario vale</h2><p id="valorInv" class="cifra"></p><div id="statsInv"></div><div id="graficosInv" class="tablero"></div></div>
   <section class="hoja libro">
     <div class="titulo"><input id="buscaInv" type="search" placeholder="Buscar un item" aria-label="Buscar un item">
       <select id="ordenInv" aria-label="Orden"><option value="valor">Mayor valor</option><option value="compra">Mayor compra</option><option value="gana">Más ganancia</option><option value="pierde">Más pérdida</option><option value="nombre">Nombre</option></select>

@@ -1,11 +1,21 @@
 // Pestaña Contratos: elegir 10 skins, a mano o con el optimizador, y hacer el contrato
-import { COLOR_RAREZA, DESGASTES, RANGOS, RAREZAS, claveGrupo, desgaste, nombreGrupo } from '../nucleo/skins.js';
+import { COLOR_RAREZA, DESGASTES, LARGO, RANGOS, RAREZAS, claveGrupo, desgaste, nombreGrupo } from '../nucleo/skins.js';
 import { TAMANO, evaluar } from '../nucleo/contrato.js';
 import { armarMezcla } from '../nucleo/recetas.js';
 import { $, avisar, color, conSigno, el, elegido, enviar, fichas, firmar, foto, leer, pct, pctSigno, plural, renglones, usd } from './dom.js';
-import { contexto, datosContexto, delGrupo, eleccion, elegidas, estado, neto } from './estado.js';
+import { contexto, datosContexto, eleccion, elegidas, estado, neto } from './estado.js';
 
 let haciendo = false, recargar = async () => {};
+
+/** IDs de lo que salió de tus contratos */
+export const deContratos = () => new Set((estado.historial || []).map((h) => h.salio.id));
+/** Las skins que se pueden usar: todas, o sin las que salieron de contratos */
+function disponibles() {
+  if (!$('sinContrato')?.checked) return estado.items;
+  const salieron = deContratos();
+  return estado.items.filter((i) => !salieron.has(i.id));
+}
+const delGrupo = () => disponibles().filter((i) => claveGrupo(i) === eleccion.grupo);
 
 // ---- Optimizador, en un worker ----
 
@@ -34,10 +44,18 @@ const cifras = (r) => [['Ganancia promedio', conSigno(r.ganancia), color(r.ganan
 const resumen = (r) => (r.faltan ? `Faltan ${r.faltan} precios del mercado.` : `${cifras(r).map(([t, v]) => `${t} ${v}`).join(' · ')}.`);
 const decir = (t) => { $('aviso').textContent = t; };
 
-function usar(items, texto) {
+export function usar(items, texto) {
+  const hay = new Set(disponibles().map((i) => i.id));
+  if (!items.every((i) => hay.has(i.id))) { $('sinContrato').checked = false; $('sinContrato').dispatchEvent(new Event('change', { bubbles: true })); } // si no, quedarían elegidas sin verse
   eleccion.grupo = claveGrupo(items[0]); eleccion.desgaste = '';
   eleccion.cols = new Set(items.map((i) => i.col)); eleccion.ids = new Set(items.map((i) => i.id));
   decir(texto); pintarGrupos(); pintarColecciones(); pintar();
+}
+/** Contrato armado en la web: solo lo deja elegido. Firmarlo sigue siendo a mano, acá */
+export function proponer(ids) {
+  const items = ids.map((id) => estado.items.find((i) => i.id === id)).filter(Boolean);
+  if (items.length === TAMANO && new Set(items.map(claveGrupo)).size === 1) usar(items, 'Contrato que armaste en la web. Revisalo y firmalo si te sirve.');
+  else decir(`No puedo armar el contrato de la web: ${items.length} de las 10 skins están disponibles en esta cuenta. Si las compraste hace poco o están a la venta, todavía no se pueden usar.`);
 }
 function fallo(texto) { eleccion.ids.clear(); decir(texto); pintar(); }
 
@@ -57,7 +75,7 @@ async function buscar() {
   const objetivo = elegido('objetivo'), nombre = nombreGrupo(grupo);
   $('mejor').disabled = true;
   const calcularYMostrar = async (nota) => {
-    const ctx = contexto(), lista = estado.items.filter((i) => claveGrupo(i) === grupo && ctx.posibles(i).length), conCosto = lista.filter((i) => ctx.costo(i) !== undefined);
+    const ctx = contexto(), lista = disponibles().filter((i) => claveGrupo(i) === grupo && ctx.posibles(i).length), conCosto = lista.filter((i) => ctx.costo(i) !== undefined);
     if (conCosto.length < TAMANO) { fallo(`Necesitás 10 skins ${nombre} que sirvan para contrato y tengan precio; hay ${conCosto.length}.${nota}`); return; }
     const { mejor, faltan } = await calcular('mejor', lista, objetivo);
     const resto = notaFaltantes(faltan) + (lista.length > conCosto.length ? ` Dejé afuera ${lista.length - conCosto.length} skins sin compra ni precio.` : '') + nota;
@@ -86,7 +104,7 @@ async function planear() {
   const boton = $('planificar');
   boton.disabled = true; decir('Repartiendo todas tus skins en contratos...');
   try {
-    const { plan, faltan } = await calcular('plan', estado.items, elegido('objetivo'), (n) => decir(`Repartiendo todas tus skins... ${plural(n, 'contrato', 'contratos')}.`));
+    const { plan, faltan } = await calcular('plan', disponibles(), elegido('objetivo'), (n) => decir(`Repartiendo todas tus skins... ${plural(n, 'contrato', 'contratos')}.`));
     if (!plan.length) { $('plan').hidden = true; decir(`Con tus skins y los precios de hoy no hay ningún contrato rentable.${notaFaltantes(faltan)}`); return; }
     const total = plan.reduce((t, c) => ({ costo: t.costo + c.r.costo, ganancia: t.ganancia + c.r.ganancia, var: t.var + c.r.desvio ** 2 }), { costo: 0, ganancia: 0, var: 0 });
     decir(notaFaltantes(faltan).trim());
@@ -128,22 +146,30 @@ async function todasFT() {
 
 // ---- Dibujar ----
 
-const corta = (col) => col.replace(/^The | Collection$/g, '');
+export const corta = (col) => col.replace(/^The | Collection$/g, '');
 /** 'MAC-10 | Amber Fade' -> ['MAC-10', 'Amber Fade'] */
 const partir = (nombre) => { const [tipo, ...resto] = nombre.split(' | '); return resto.length ? [tipo, resto.join(' | ')] : ['', nombre]; };
 
+/** Sello con el color de su desgaste: frío = más nuevo, cálido = más gastado */
+export const sello = (w) => el('span', { className: 'sello', data: { w }, title: LARGO[w] }, w);
+
+/** De dónde sale el precio de una skin: [etiqueta, explicación] */
+const ORIGEN = { compra: ['Compra', 'lo que pagaste'], contrato: ['Contrato', 'lo que costó el contrato del que salió'], mercado: ['Mercado', 'lo que vale hoy; no se sabe cuánto pagaste'] };
+export const etiqueta = (o) => el('span', { className: `origen de-${o}`, title: ORIGEN[o][1] }, ORIGEN[o][0]);
+
 function arma(i) {
-  const [tipo, nombre] = partir(i.nombre), w = desgaste(i.float), sin = i.deContrato ? 'De contrato' : i.buscando ? 'Buscando compra' : 'Sin compra';
-  const costo = i.compra !== null ? usd(i.compra) : i.hoy === null ? 'sin precio' : `vale ${usd(i.hoy)}`;
+  const [tipo, nombre] = partir(i.nombre), w = desgaste(i.float), sin = i.buscando ? 'Buscando compra' : 'Sin compra';
+  const origen = i.compra !== null ? (i.deContrato ? 'contrato' : 'compra') : i.hoy !== null ? 'mercado' : null;
+  const costo = i.compra !== null ? usd(i.compra) : i.hoy === null ? 'sin precio' : usd(i.hoy);
   const mirar = (si) => () => $('regla').querySelector(`[data-id="${i.id}"]`)?.classList.toggle('mira', si);
   return el('button', { className: 'arma', '--r': COLOR_RAREZA[i.rareza], '--f': `${i.float * 100}%`, data: { id: i.id }, 'aria-pressed': 'false', onclick: () => alternar(i.id), onmouseenter: mirar(true), onmouseleave: mirar(false), onfocus: mirar(true), onblur: mirar(false) },
-    el('span', { className: 'foto' }, foto(i.img)), el('span', { className: 'tipo' }, `${tipo}${i.st ? ' StatTrak' : ''}`), el('span', { className: 'nombre', title: `${i.nombre}${i.col ? `, ${i.col}` : ''}` }, nombre),
-    el('span', { className: 'reglita' }), el('span', { className: 'datos' }, el('span', {}, `${w} ${i.float.toFixed(4)}`), el('span', { title: i.compra !== null ? (i.deContrato ? 'Lo que costó el contrato del que salió' : 'Lo que pagaste') : sin }, costo)));
+    el('span', { className: 'foto' }, foto(i.img), sello(w)), el('span', { className: 'tipo' }, `${tipo}${i.st ? ' StatTrak' : ''}`), el('span', { className: 'nombre', title: `${i.nombre}${i.col ? `, ${i.col}` : ''}` }, nombre),
+    el('span', { className: 'reglita' }), el('span', { className: 'datos' }, el('span', {}, i.float.toFixed(4)), el('span', { title: i.compra !== null ? (i.deContrato ? 'Lo que costó el contrato del que salió' : 'Lo que pagaste') : sin }, costo, origen && etiqueta(origen))));
 }
 
 export function pintarGrupos() {
   const cuenta = {};
-  for (const i of estado.items) cuenta[claveGrupo(i)] = (cuenta[claveGrupo(i)] || 0) + 1;
+  for (const i of disponibles()) cuenta[claveGrupo(i)] = (cuenta[claveGrupo(i)] || 0) + 1;
   const claves = Object.keys(cuenta).sort();
   if (!cuenta[eleccion.grupo]) eleccion.grupo = claves[0] || '';
   $('grupos').replaceChildren(...claves.map((k) => el('button', { '--r': COLOR_RAREZA[parseInt(k, 10)], 'aria-pressed': String(k === eleccion.grupo), onclick: () => { eleccion.grupo = k; vaciar(); } }, nombreGrupo(k), el('span', {}, String(cuenta[k])))));
@@ -161,7 +187,7 @@ export function pintarColecciones() {
 /** La regla de 0 a 1, a escala: cada marca es una skin y cada zona filtra su desgaste */
 function pintarRegla(lista) {
   const cuenta = Object.fromEntries(DESGASTES.map((w) => [w, lista.filter((i) => desgaste(i.float) === w).length])), raya = { FN: 60, MW: 16, FT: 10, WW: 6, BS: 4 };
-  $('regla').replaceChildren(el('div', { className: 'marcas', 'aria-hidden': 'true' }, lista.map((i) => el('i', { data: { id: i.id }, '--x': `${i.float * 100}%` }))),
+  $('regla').replaceChildren(el('div', { className: 'marcas', 'aria-hidden': 'true' }, lista.map((i) => el('i', { data: { id: i.id, w: desgaste(i.float) }, '--x': `${i.float * 100}%` }))),
     el('div', { className: 'zonas' }, DESGASTES.map((w) => el('button', { '--raya': `${raya[w]}px`, '--n': String(RANGOS[w][1] - RANGOS[w][0]), data: { w }, 'aria-pressed': String(eleccion.desgaste === w), title: `${RANGOS[w][0]} a ${RANGOS[w][1]}`,
       onclick: () => { eleccion.desgaste = eleccion.desgaste === w ? '' : w; pintar(); } }, w, el('small', {}, String(cuenta[w]))))));
 }
@@ -185,33 +211,35 @@ export function pintarSeleccion() {
   const e = elegidas(), r = parseInt(eleccion.grupo, 10), falta = TAMANO - e.length;
   $('numero').textContent = `Contrato Nº ${estado.historial.length + 1}`;
   $('cuenta').textContent = r ? `10 ${nombreGrupo(eleccion.grupo)} por 1 ${RAREZAS[r + 1]}` : '';
+  $('mezcla').replaceChildren(...DESGASTES.map((w) => [w, e.filter((i) => desgaste(i.float) === w).length]).filter(([, n]) => n).map(([w, n]) => el('span', {}, sello(w), ` ${n}`)));
   $('limpiar').hidden = !e.length;
   // Las casillas que no cambiaron se conservan, así solo se anima la que entra
   const hay = new Map([...$('lista').children].filter((c) => c.dataset.id).map((c) => [c.dataset.id, c]));
-  $('lista').replaceChildren(...e.map((i) => hay.get(i.id) || el('button', { className: 'casilla llena', '--r': COLOR_RAREZA[i.rareza], data: { id: i.id }, title: `${i.nombre}, ${i.float.toFixed(4)}`, 'aria-label': `Quitar ${i.nombre}, float ${i.float.toFixed(4)}`, onclick: () => alternar(i.id) },
-    foto(i.img), `${desgaste(i.float)} ${i.float.toFixed(3).slice(1)}`)), ...Array.from({ length: Math.max(0, falta) }, (_, n) => el('div', { className: 'casilla vacia' }, String(e.length + n + 1))));
+  $('lista').replaceChildren(...[...e].sort((a, b) => a.float - b.float).map((i) => hay.get(i.id) || el('button', { className: 'casilla llena', '--r': COLOR_RAREZA[i.rareza], data: { id: i.id }, title: `${i.nombre}, ${i.float.toFixed(4)}`, 'aria-label': `Quitar ${i.nombre}, ${desgaste(i.float)}, float ${i.float.toFixed(4)}`, onclick: () => alternar(i.id) },
+    foto(i.img), el('span', { className: 'pie', data: { w: desgaste(i.float) } }, el('b', {}, desgaste(i.float)), ` ${i.float.toFixed(3).slice(1)}`))), ...Array.from({ length: Math.max(0, falta) }, (_, n) => el('div', { className: 'casilla vacia' }, String(e.length + n + 1))));
   $('hacer').textContent = haciendo ? 'Haciendo el contrato...' : falta > 0 ? (falta === TAMANO ? 'Elegí 10 skins' : falta === 1 ? 'Falta 1 skin' : `Faltan ${falta} skins`) : estado.pendiente ? 'Confirmando el contrato anterior' : !estado.conexion.conectado ? 'Esperando a CS2' : 'Firmar el contrato';
   $('hacer').disabled = haciendo || falta !== 0 || estado.pendiente || !estado.conexion.conectado;
   $('irContrato').hidden = !e.length; $('irContrato').textContent = falta ? `Ver el contrato, ${e.length} de 10` : 'Ver el contrato completo';
   $('prev').replaceChildren(...(falta === 0 ? previsto(e) : []));
 }
 
-function antiguedad(clave) {
+export function antiguedad(clave) {
   const [fecha, vol] = estado.detalle[clave] || [];
   if (!fecha) return '';
   const h = Math.floor((Date.now() - fecha) / 3600000);
   return `, precio de ${h < 1 ? 'recién' : h < 48 ? `hace ${h} h` : `hace ${Math.floor(h / 24)} días`}${vol === null ? '' : `, ${plural(vol, 'venta', 'ventas')} por día`}`;
 }
 
-function previsto(items) {
-  const ctx = contexto(), r = evaluar(items, ctx), sabe = !items.some((i) => ctx.costo(i) === undefined), filas = [...r.filas].sort((a, b) => (b.neto ?? 0) - (a.neto ?? 0));
+/** Lo que puede dar un contrato. `nota` aclara de cuándo es cada precio */
+export function previsto(items, ctx = contexto(), nota = antiguedad) {
+  const r = evaluar(items, ctx), sabe = !items.some((i) => ctx.costo(i) === undefined), filas = [...r.filas].sort((a, b) => (b.neto ?? 0) - (a.neto ?? 0));
   const cabeza = r.faltan ? [el('p', {}, resumen(r))] : [
     el('div', { className: 'promedio' }, el('b', { className: color(r.ganancia) }, conSigno(r.ganancia)), el('span', { title: 'Lo que ganarías en promedio si repitieras este contrato muchas veces, ya descontada la comisión' }, 'de ganancia', el('br'), 'en promedio')),
     el('div', { className: 'chances', role: 'img', 'aria-label': `${pct(r.prob, 0)} de probabilidad de ganar` }, filas.map((f) => el('i', { className: f.ganancia > 0 ? '' : 'p', title: `${f.nombre}: ${pct(f.p)}, ${conSigno(f.ganancia)}`, '--p': String(f.p) }))),
     el('small', {}, `${pct(r.prob, 0)} de probabilidad de ganar`),
     renglones([['Costo', usd(r.costo)], ['Rendimiento', pctSigno(r.roi), color(r.ganancia)], ['Mejor caso', conSigno(r.mejor), color(r.mejor)], ['Peor caso', conSigno(r.peor), color(r.peor)]])];
   return [...cabeza, el('h3', {}, 'Qué puede salir'), ...filas.map((f) => el('div', { className: 'salida', '--r': f.color }, foto(f.img) || el('span'),
-    el('div', {}, el('b', {}, f.nombre), el('small', {}, `${desgaste(f.float)} ${f.float.toFixed(4)}`), el('small', {}, f.valor === undefined ? 'Sin precio en el mercado' : `Recibís ${usd(f.neto)}${antiguedad(f.clave)}`)),
+    el('div', {}, el('b', {}, f.nombre), el('small', {}, sello(desgaste(f.float)), ` ${f.float.toFixed(4)}`), el('small', {}, f.valor === undefined ? 'Sin precio en el mercado' : `Recibís ${usd(f.neto)}${nota(f.clave)}`)),
     el('div', { className: 'der' }, el('b', {}, pct(f.p)), sabe && f.ganancia !== undefined && el('div', { className: color(f.ganancia) }, conSigno(f.ganancia))))),
   r.margen && el('p', { className: `margen${r.margen.margen < 0.002 ? ' justo' : ''}`, title: 'Float ajustado al rango de cada skin, promedio de las 10' },
     `Float promedio ${r.media.toFixed(4)}. Puede subir ${r.margen.margen.toFixed(4)} antes de que ${r.margen.nombre} deje de salir ${r.margen.de}.`)].filter(Boolean);
@@ -247,6 +275,12 @@ function mostrarResultado(salio) {
 export function iniciar(alRecargar) {
   recargar = alRecargar;
   $('limpiar').onclick = vaciar;
+  $('origenes')?.replaceChildren(...Object.keys(ORIGEN).map((o) => el('span', {}, etiqueta(o), ` ${ORIGEN[o][1]}`)));
+  $('sinContrato')?.addEventListener('change', () => {
+    const hay = new Set(disponibles().map((i) => i.id));
+    eleccion.ids = new Set([...eleccion.ids].filter((id) => hay.has(id)));
+    $('plan').hidden = true; decir(''); pintarGrupos(); pintarColecciones(); pintar();
+  });
   const hoja = document.querySelector('.contrato');
   $('irContrato').onclick = () => hoja.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   new IntersectionObserver(([x]) => $('irContrato').classList.toggle('lejos', !x.isIntersecting)).observe(hoja);

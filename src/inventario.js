@@ -1,5 +1,5 @@
 // Inventario: a cuánto se compró cada item, cuánto vale hoy y qué skins sirven para contratos.
-import { RANGOS, claveGrupo, desgaste, nombreMercado } from '../public/nucleo/skins.js';
+import { RANGOS, claveGrupo, desgaste, leerNombreMercado, nombreMercado } from '../public/nucleo/skins.js';
 import { TAMANO, normalizar } from '../public/nucleo/contrato.js';
 import { emparejarCompras } from './emparejar.js';
 import { HORA, MINUTO, esperar } from './config.js';
@@ -16,6 +16,7 @@ export class Inventario {
   #vistos = new Set();
   #revisados = new Set();
   #ultima = 0;
+  #turno = 0;
 
   /** @param {{steam, catalogo, db, mercado, archivoMercado, pausaPrecios?: number}} o  pausaPrecios: Steam deja consultar unos 20 por minuto */
   constructor({ steam, catalogo, db, mercado, archivoMercado, pausaPrecios = 3200 }) {
@@ -107,6 +108,28 @@ export class Inventario {
     return [...res];
   }
 
+  /** Un precio de Steam, respetando la pausa entre consultas aunque las pidan de dos lados a la vez */
+  async #precio(nombre) {
+    const hora = Math.max(Date.now(), this.#turno);
+    this.#turno = hora + this.pausaPrecios;
+    if (hora > Date.now()) await esperar(hora - Date.now());
+    const p = await this.steam.web.precio(nombre);
+    if (p) { this.db.datos.mercado[nombre] = { ...p, fecha: Date.now() }; this.db.guardar(); }
+    return p;
+  }
+
+  /** Precio actual de una skin cualquiera, para la calculadora */
+  async consultarPrecio({ nombre }) {
+    const { conPrefijo, st, w } = leerNombreMercado(String(nombre)), skin = this.catalogo.delMercado(nombre);
+    if (!skin || !w || nombre !== nombreMercado(skin.nombre, st, w)) throw new Error(`No conozco esa skin: ${conPrefijo.slice(0, 80)}`);
+    let x = this.db.datos.mercado[nombre];
+    if (!(Date.now() - x?.fecha < 10 * MINUTO)) {
+      if (!await this.#precio(nombre)) throw new Error('Steam no contestó el precio. Probá de nuevo en un rato.');
+      x = this.db.datos.mercado[nombre];
+    }
+    return { v: x.v, vol: x.vol ?? null, fecha: x.fecha };
+  }
+
   /** Solo pide los precios vencidos. `contratos`: empieza por lo que puede salir de un contrato */
   async #buscarPrecios({ vence, cortar, contratos }) {
     const precios = this.db.datos.mercado, vencido = (n, ms) => !(Date.now() - precios[n]?.fecha < ms);
@@ -116,12 +139,8 @@ export class Inventario {
     for (const [n, nombre] of nombres.entries()) {
       const resta = Math.ceil((nombres.length - n) * this.pausaPrecios / MINUTO);
       this.estado = `Buscando precios actuales: ${n + 1} de ${nombres.length}${resta > 1 ? `, faltan unos ${resta} min` : ''}...`;
-      if (n) await esperar(this.pausaPrecios);
       if (cortar && this.hayNuevas()) return; // primero la compra de las skins nuevas; los precios siguen después
-      const p = await this.steam.web.precio(nombre);
-      if (!p) continue;
-      precios[nombre] = { ...p, fecha: Date.now() };
-      this.db.guardar();
+      await this.#precio(nombre);
     }
   }
 

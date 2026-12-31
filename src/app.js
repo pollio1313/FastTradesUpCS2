@@ -5,13 +5,14 @@ import { Catalogo } from './catalogo.js';
 import { Contratos } from './contratos.js';
 import { HistorialDeMercado, mercadoVacio, migrarMercado } from './mercado.js';
 import { Inventario } from './inventario.js';
+import { PreciosGenerales } from './precios.js';
 import { crearServidor } from './servidor.js';
 import { MINUTO, SEGUNDO } from './config.js';
 
 const datosVacios = () => ({ precios: {}, historial: [], compras: {}, ocultas: [], mercado: {} });
 
-/** @param {{steam, dir: string, demo?: boolean, catalogo?: Catalogo, tiempos?: {pausaMercado?: number, pausaPrecios?: number, demora?: number}}} o */
-export function crearApp({ steam, dir, demo = false, catalogo = new Catalogo(), tiempos = {} }) {
+/** @param {{steam, dir: string, demo?: boolean, catalogo?: Catalogo, precios?: {ver: () => Promise<{fecha, precios, aviso}>}, tiempos?: {pausaMercado?: number, pausaPrecios?: number, demora?: number}}} o */
+export function crearApp({ steam, dir, demo = false, catalogo = new Catalogo(), precios = new PreciosGenerales(dir), tiempos = {} }) {
   const db = new ArchivoJSON(path.join(dir, 'datos.json'), datosVacios, { copias: true });
   db.datos = { ...datosVacios(), ...db.datos };
   for (const k in db.datos.compras) if (db.datos.compras[k].origen !== 'manual') delete db.datos.compras[k]; // versión vieja: tenían el ID del vendedor
@@ -41,6 +42,10 @@ export function crearApp({ steam, dir, demo = false, catalogo = new Catalogo(), 
     leer: {
       '/api/estado': estado,
       '/api/inventario': () => inventario.ver(),
+      '/api/calculadora': async () => {
+        if (!catalogo.listo) throw new Error('Todavía estoy bajando el catálogo de skins. Probá en unos segundos.');
+        return { skins: catalogo.deColecciones(), ...await precios.ver() };
+      },
       '/api/ordenes': async () => {
         mercado.buscarVentas(); // se pide al abrir Estadísticas
         return (await steam.web.ordenes()).map((o) => { const s = catalogo.delMercado(o.nombre); return { ...o, img: o.img || s?.img || '', color: s?.color || '', col: s?.col || '' }; });
@@ -51,6 +56,7 @@ export function crearApp({ steam, dir, demo = false, catalogo = new Catalogo(), 
       '/api/precio': (d) => contratos.ponerPrecio(d),
       '/api/venta': (d) => contratos.ponerVenta(d),
       '/api/compra': (d) => inventario.ponerCompra(d),
+      '/api/consultar': (d) => inventario.consultarPrecio(d),
       '/api/ocultar': (d) => inventario.ocultar(d),
       '/api/actualizar': (d) => { inventario.actualizar({ forzar: d.forzar === true, contratos: d.contratos === true }); },
     },

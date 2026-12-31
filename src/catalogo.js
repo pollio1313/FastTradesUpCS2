@@ -5,6 +5,8 @@ import { leerNombreMercado } from '../public/nucleo/skins.js';
 import { DIA, esperar } from './config.js';
 
 const URL_SKINS = 'https://raw.githubusercontent.com/ByMykel/CSGO-API/main/public/api/en/skins.json';
+/** Las ediciones limitadas del Arsenal figuran como una colección, pero CS2 no las acepta en contratos ni salen de uno */
+const SIN_CONTRATO = 'Limited Edition Item';
 const NIVEL = { common: 1, uncommon: 2, rare: 3, mythical: 4, legendary: 5, ancient: 6 };
 
 export class Catalogo {
@@ -23,6 +25,7 @@ export class Catalogo {
       porPintura.set(`${skin.arma}:${skin.pintura}`, skin);
       porNombre.set(skin.nombre, skin);
       for (const c of s.collections || []) {
+        if (c.name === SIN_CONTRATO) continue;
         const k = `${c.name}|${skin.rareza}`;
         if (!salidas.has(k)) salidas.set(k, []);
         salidas.get(k).push({ nombre: skin.nombre, min: skin.min, max: skin.max, img: skin.img, color: skin.color });
@@ -59,6 +62,10 @@ export class Catalogo {
   /** Lo que puede salir al gastar una skin de esa colección y rareza */
   salidas(col, rareza) { return this.#salidas.get(`${col}|${rareza + 1}`) || []; }
   todas() { return [...this.#porNombre.values()]; }
+  /** Las que participan en contratos: se gastan o pueden salir */
+  deColecciones() {
+    return this.todas().filter((s) => s.col && s.col !== SIN_CONTRATO && s.rareza && s.max > s.min).map(({ nombre, img, color, rareza, min, max, col }) => ({ nombre, img, color, rareza, min, max, col }));
+  }
 
   /** Item como lo manda CS2 -> item como lo usa el resto del programa */
   describir(i) {

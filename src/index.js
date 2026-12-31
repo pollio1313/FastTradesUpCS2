@@ -10,11 +10,11 @@ const catalogo = new Catalogo();
 let app;
 if (DEMO) {
   // Todo simulado y en una carpeta temporal: no entra a Steam ni toca tus datos
-  const { ConexionDemo, sembrarHistorial } = await import('./demo.js');
+  const { ConexionDemo, PreciosDemo, sembrarHistorial } = await import('./demo.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'contratos-cs2-demo-'));
   await catalogo.iniciar(DIR_DATOS);
   const steam = new ConexionDemo(catalogo);
-  app = crearApp({ steam, dir, demo: true, catalogo, tiempos: { pausaMercado: 20, pausaPrecios: 25, demora: 400 } });
+  app = crearApp({ steam, dir, demo: true, catalogo, precios: new PreciosDemo(steam), tiempos: { pausaMercado: 20, pausaPrecios: 25, demora: 400 } });
   sembrarHistorial(app, steam, catalogo);
   await arrancar(steam);
 } else {
